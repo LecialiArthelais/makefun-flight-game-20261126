@@ -161,8 +161,9 @@ export function stepGame(game, input, dt) {
         game.dropBurst = true;
         game.lastDirectHitAt = game.time;
         game.missions.combo += 1;
+        // M4: one source of truth for the hit text — the world-space popup.
+        // The old centre-screen "DIRECT HIT +262" message duplicated it.
         spawnPopup(game.popups, '+' + scored.points + ' DIRECT HIT', p.x, p.alt + 12, p.z, '#FFB92E');
-        pushMessage(game, 'DIRECT HIT +' + scored.points, '#FFB92E');
         game.hitStopT = 0.06;
         addTrauma(game.shake, 0.4);
         playDrop(game.audio);
@@ -314,10 +315,12 @@ function renderFrame(shell) {
   let cam = computeCamera(game);
   if (game.phase === 'title' && game.titleHeading !== null) {
     // Cinematic title camera: behind the parked plane, looking at the volcano.
+    // M2: closer (26 m) so the plane reads big, and aimed slightly down so
+    // the terrain — not empty sky — fills the frame behind the title.
     const p = game.plane;
     const h = game.titleHeading;
-    const eye = { x: p.x - Math.sin(h) * 40, y: p.alt + 12, z: p.z - Math.cos(h) * 40 };
-    const target = { x: p.x + Math.sin(h) * 120, y: p.alt + 30, z: p.z + Math.cos(h) * 120 };
+    const eye = { x: p.x - Math.sin(h) * 26, y: p.alt + 9, z: p.z - Math.cos(h) * 26 };
+    const target = { x: p.x + Math.sin(h) * 90, y: p.alt + 6, z: p.z + Math.cos(h) * 90 };
     cam = computeLookCamera(eye, target, 0);
   }
   drawScene(renderer, game, cam, shake);

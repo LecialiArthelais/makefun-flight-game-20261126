@@ -162,17 +162,44 @@ export function stageShot(name, game, stepGame) {
   game.autopilot = ap;
   if (name === 'title') {
     game.phase = 'title';
-    game.titleHeading = Math.atan2(WORLD.volcano.x - game.plane.x, WORLD.volcano.z - game.plane.z);
+    // M2: aim between the volcano (-150,-500) and the lake (-480,380) so the
+    // cone, the lake, the village and both wave-1 fires share one frame
+    // behind the title — biased south so the volcano peak clears the left
+    // edge of the title text instead of hiding behind it.
+    game.titleHeading = Math.atan2(-315 - game.plane.x, 120 - game.plane.z);
     runSteps(game, () => stepGame(game, null, STEP), 5, null);
     return { screen: 'title' };
   }
   game.phase = 'play';
   if (name === 'flight') {
-    ap.override = { x: WORLD.rings[0].x, z: WORLD.rings[0].z, alt: WORLD.rings[0].alt };
-    runSteps(game, () => stepGame(game, null, STEP), 45, () => {
+    // M1 — the money shot, re-staged. Phase 0 plays wave 1 for real until the
+    // first direct hit, so the score on the board is earned, not typed.
+    runSteps(game, () => stepGame(game, null, STEP), 150, () => game.lastDirectHitAt >= 0);
+    // Re-stage to mid-wave-3: the village has already taken hits (80%) and
+    // the tank is full for the run-in. (Same staging pattern as 'landing'
+    // below, which has always forced wave 5 + a custom front.)
+    game.missions.wave = 3;
+    game.missions.waveState = 'fight';
+    game.missions.fronts = spawnFireFronts(game.rng, 3, game.terrain);
+    game.missions.waveTotal = game.missions.fronts.length;
+    game.missions.waveIntensity0 = game.missions.fronts.reduce((s, f) => s + f.intensity, 0);
+    game.village.integrity = 80;
+    game.tank = 100;
+    game.fuel = 90;
+    // Phase A: fly to a turn point NW of ring 2, then swing onto the ring.
+    // The money frame catches the plane still banking (bank ≈ -0.4) with the
+    // ring as a gate ahead (~310 px), the lake beyond it and two fire fronts
+    // in frame — verified by grid search in tmp/search-flight2.mjs.
+    ap.override = { x: -780, z: 760, alt: 190 };
+    let armed = false;
+    runSteps(game, () => stepGame(game, null, STEP), 120, () => {
       const p = game.plane;
-      const d = Math.hypot(WORLD.rings[0].x - p.x, WORLD.rings[0].z - p.z);
-      return !p.onGround && d < 260 && Math.abs(p.bank) > 0.12;
+      if (!armed && Math.hypot(-780 - p.x, 760 - p.z) < 120) {
+        armed = true;
+        ap.override = { x: WORLD.rings[2].x, z: WORLD.rings[2].z, alt: WORLD.rings[2].alt };
+      }
+      if (!armed) return false;
+      return Math.hypot(WORLD.rings[2].x - p.x, WORLD.rings[2].z - p.z) < 90;
     });
     return { screen: 'play' };
   }
@@ -182,15 +209,44 @@ export function stageShot(name, game, stepGame) {
       if (game.lastDirectHitAt >= 0 && droppedAt < 0) droppedAt = game.time;
       return droppedAt >= 0 && game.time - droppedAt > 0.45;
     });
+    // M4: thin the smoke for the frame — the big old puffs (size > 25) are
+    // what bury the fire and the plane, so drop them outright, and keep only
+    // every third of the rest, shrunk by half. Deterministic (index-based);
+    // the sim underneath is untouched.
+    let smokeSeen = 0;
+    game.particles = game.particles.filter((pt) => {
+      if (pt.kind !== 'smoke') return true;
+      if (pt.size > 25) return false;
+      smokeSeen += 1;
+      if (smokeSeen % 3 !== 0) return false;
+      pt.size *= 0.5;
+      return true;
+    });
     return { screen: 'play' };
   }
   if (name === 'landing') {
     // Wave 5, one last front on the approach slope: douse it, then land to seal it.
+    // M3: the front sits EAST of the strip (900,300) so the plane lands
+    // heading west along the strip — the runway reads in the victory frame
+    // instead of hiding behind the camera.
     game.missions.wave = 5;
     game.missions.waveState = 'fight';
     game.missions.fronts = [{
-      id: 51, x: 150, z: 60, radius: 48, intensity: 0.6, state: 'spread', age: 0, seed: 0.3,
+      id: 51, x: 900, z: 300, radius: 48, intensity: 0.6, state: 'spread', age: 0, seed: 0.3,
     }];
+    game.missions.waveTotal = 1;
+    game.missions.waveIntensity0 = 0.6;
+    // Campaign totals for the victory frame: this single front stands in for
+    // waves 1-4 already cleared, so "Waves cleared 5" no longer contradicts
+    // the counts. Score + counts are kept mutually consistent (≈ a real
+    // 5-wave autopilot victory: ~21.8k points, ~1.2k L dropped).
+    game.missions.score = 18400;
+    game.missions.stats.waterDropped = 1180;
+    game.missions.stats.waterEffective = 940;
+    game.missions.stats.firesDoused = 12;
+    game.missions.stats.directHits = 6;
+    game.missions.stats.landings = 2;
+    game.missions.stats.wavesCleared = 4;
     game.tank = 100;
     game.fuel = 90;
     runSteps(game, () => stepGame(game, null, STEP), 260, () => {

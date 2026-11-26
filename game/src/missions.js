@@ -5,11 +5,16 @@ import { spawnFireFronts, firesRemaining, nearestFire } from './fire.js';
 import { clamp } from './random.js';
 
 export function createMissions(rng, terrain) {
+  const fronts = spawnFireFronts(rng, 1, terrain);
   return {
     wave: 1,
     waveState: 'fight', // fight | breather | done
     breatherT: 0,
-    fronts: spawnFireFronts(rng, 1, terrain),
+    fronts,
+    // Totals for the HUD stakes line (M5): what this wave started with, so
+    // FIRES OUT / CONTAINED are real fractions, not guesses.
+    waveTotal: fronts.length,
+    waveIntensity0: fronts.reduce((s, f) => s + f.intensity, 0),
     score: 0,
     combo: 0, // fronts doused since the last scoop
     scoopsSinceDouse: 0,
@@ -21,6 +26,8 @@ export function startNextWave(missions, rng, terrain) {
   missions.wave += 1;
   missions.waveState = 'fight';
   missions.fronts = spawnFireFronts(rng, missions.wave, terrain);
+  missions.waveTotal = missions.fronts.length;
+  missions.waveIntensity0 = missions.fronts.reduce((s, f) => s + f.intensity, 0);
   missions.combo = 0;
 }
 

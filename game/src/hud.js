@@ -183,9 +183,11 @@ function drawCompass(ctx, game) {
   ctx.textAlign = 'left';
 }
 
+// Minimap (M6): bigger, and every feature labelled by shape — blue lake, white
+// strip bar + label, volcano triangle, pulsing red fires, white plane arrow.
 function drawMinimap(ctx, game) {
-  const w = 168;
-  const h = 118;
+  const w = 220;
+  const h = 150;
   const x = VIEW.width - w - 16;
   const y = VIEW.height - 118 - h - 10;
   panel(ctx, x, y, w, h, 10);
@@ -197,7 +199,7 @@ function drawMinimap(ctx, game) {
   ctx.fillStyle = '#4A5A34';
   const main = toMap(0, 0);
   ctx.beginPath();
-  ctx.arc(main.x, main.y, 52, 0, Math.PI * 2);
+  ctx.arc(main.x, main.y, 68, 0, Math.PI * 2);
   ctx.fill();
   for (const s of WORLD.islands) {
     const p = toMap(s.x, s.z);
@@ -205,55 +207,80 @@ function drawMinimap(ctx, game) {
     ctx.arc(p.x, p.y, s.radius * scale, 0, Math.PI * 2);
     ctx.fill();
   }
-  // Volcano, lake, strip, village.
-  const v = toMap(WORLD.volcano.x, WORLD.volcano.z);
-  ctx.fillStyle = '#8A4A3A';
-  ctx.beginPath();
-  ctx.moveTo(v.x, v.y - 8);
-  ctx.lineTo(v.x + 7, v.y + 6);
-  ctx.lineTo(v.x - 7, v.y + 6);
-  ctx.closePath();
-  ctx.fill();
+  // Crater lake: big and blue, labelled — it is the scoop site.
   const lake = toMap(WORLD.lake.x, WORLD.lake.z);
   ctx.fillStyle = '#2E7FA8';
   ctx.beginPath();
-  ctx.arc(lake.x, lake.y, 9, 0, Math.PI * 2);
+  ctx.arc(lake.x, lake.y, 13, 0, Math.PI * 2);
   ctx.fill();
+  ctx.strokeStyle = 'rgba(126,212,242,0.9)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(lake.x, lake.y, 13, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = '#7ED4F2';
+  ctx.font = '700 10px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('LAKE', lake.x, lake.y + 24);
+  // Volcano: triangle with a crater dot.
+  const v = toMap(WORLD.volcano.x, WORLD.volcano.z);
+  ctx.fillStyle = '#A85A44';
+  ctx.beginPath();
+  ctx.moveTo(v.x, v.y - 11);
+  ctx.lineTo(v.x + 10, v.y + 8);
+  ctx.lineTo(v.x - 10, v.y + 8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#FF7A1A';
+  ctx.beginPath();
+  ctx.arc(v.x, v.y - 4, 2, 0, Math.PI * 2);
+  ctx.fill();
+  // Strip: white bar + label — the runway must read on the map.
   const st = toMap(WORLD.strip.x, WORLD.strip.z);
   ctx.strokeStyle = PALETTE.ink;
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(st.x - 14, st.y);
-  ctx.lineTo(st.x + 14, st.y);
+  ctx.moveTo(st.x - 20, st.y);
+  ctx.lineTo(st.x + 20, st.y);
   ctx.stroke();
+  ctx.fillStyle = PALETTE.ink;
+  ctx.font = '700 10px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('STRIP', st.x, st.y - 8);
+  // Village: amber dot + label.
   const vil = toMap(WORLD.village.x, WORLD.village.z);
   ctx.fillStyle = PALETTE.amberBright;
   ctx.beginPath();
-  ctx.arc(vil.x, vil.y, 3, 0, Math.PI * 2);
+  ctx.arc(vil.x, vil.y, 4, 0, Math.PI * 2);
   ctx.fill();
-  // Fires.
+  ctx.fillStyle = PALETTE.amberBright;
+  ctx.font = '700 10px system-ui, sans-serif';
+  ctx.fillText('VILLAGE', vil.x, vil.y - 8);
+  // Fires: pulsing red dots.
+  const pulse = 4 + Math.sin(game.time * 6) * 1.5;
   for (const f of game.missions.fronts) {
     if (f.state === 'doused') continue;
     const p = toMap(f.x, f.z);
     ctx.fillStyle = '#FF5A1A';
     ctx.beginPath();
-    ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+    ctx.arc(p.x, p.y, pulse, 0, Math.PI * 2);
     ctx.fill();
   }
-  // Plane.
+  // Plane: white arrow, bigger than before.
   const pp = toMap(game.plane.x, game.plane.z);
   ctx.save();
   ctx.translate(pp.x, pp.y);
   ctx.rotate(game.plane.heading);
   ctx.fillStyle = '#FFFFFF';
   ctx.beginPath();
-  ctx.moveTo(0, -7);
-  ctx.lineTo(5, 5);
-  ctx.lineTo(0, 2);
-  ctx.lineTo(-5, 5);
+  ctx.moveTo(0, -9);
+  ctx.lineTo(6, 6);
+  ctx.lineTo(0, 3);
+  ctx.lineTo(-6, 6);
   ctx.closePath();
   ctx.fill();
   ctx.restore();
+  ctx.textAlign = 'left';
 }
 
 export function drawHud(ctx, game, input) {
@@ -282,24 +309,44 @@ export function drawHud(ctx, game, input) {
   ctx.fillText('THR ' + Math.round(p.throttle * 100) + '%', VIEW.width - 212, 96);
   // Compass tape.
   drawCompass(ctx, game);
-  // Left-centre: objective + village.
-  panel(ctx, 16, 118, 300, 86, 12);
-  eyebrow(ctx, 'MISSION', 30, 136);
-  ctx.fillStyle = PALETTE.amberBright;
-  ctx.font = '700 17px system-ui, sans-serif';
-  ctx.fillText(game.objective ? game.objective.label : '', 30, 160);
-  const vi = game.village.integrity;
-  ctx.fillStyle = vi > 50 ? PALETTE.ok : vi > 25 ? PALETTE.amber : PALETTE.danger;
-  ctx.font = '700 15px system-ui, sans-serif';
-  ctx.fillText('VILLAGE ' + Math.round(vi) + '%', 30, 190);
-  ctx.fillStyle = 'rgba(255,255,255,0.12)';
-  ctx.beginPath();
-  ctx.roundRect(150, 178, 150, 10, 5);
-  ctx.fill();
-  ctx.fillStyle = vi > 50 ? PALETTE.ok : vi > 25 ? PALETTE.amber : PALETTE.danger;
-  ctx.beginPath();
-  ctx.roundRect(150, 178, Math.max(10, 150 * (vi / 100)), 10, 5);
-  ctx.fill();
+  // Left-centre: objective + village + the stakes (M5: FIRES OUT / TIME /
+  // CONTAINED, so the mission reads as a fight with something to lose).
+  // Play only: on the victory/defeat screens the stats panel sits where this
+  // panel is, and the two overlap.
+  if (game.phase === 'play') {
+    panel(ctx, 16, 118, 340, 112, 12);
+    eyebrow(ctx, 'MISSION', 30, 136);
+    ctx.fillStyle = PALETTE.amberBright;
+    ctx.font = '700 17px system-ui, sans-serif';
+    ctx.fillText(game.objective ? game.objective.label : '', 30, 160);
+    const vi = game.village.integrity;
+    ctx.fillStyle = vi > 50 ? PALETTE.ok : vi > 25 ? PALETTE.amber : PALETTE.danger;
+    ctx.font = '700 15px system-ui, sans-serif';
+    ctx.fillText('VILLAGE ' + Math.round(vi) + '%', 30, 190);
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    ctx.beginPath();
+    ctx.roundRect(150, 178, 150, 10, 5);
+    ctx.fill();
+    ctx.fillStyle = vi > 50 ? PALETTE.ok : vi > 25 ? PALETTE.amber : PALETTE.danger;
+    ctx.beginPath();
+    ctx.roundRect(150, 178, Math.max(10, 150 * (vi / 100)), 10, 5);
+    ctx.fill();
+    // Stakes line: fires out this wave, mission clock, containment %.
+    // Containment is the share of this wave's fronts already out — a count,
+    // not an intensity ratio (front intensity GROWS while burning, so an
+    // intensity ratio goes negative and lies).
+    const m = game.missions;
+    const total = m.waveTotal || m.fronts.length;
+    const remaining = m.fronts.filter((f) => f.state !== 'doused').length;
+    const firesOut = Math.max(0, total - remaining);
+    const contained = total > 0 ? Math.round(100 * firesOut / total) : 100;
+    const mins = Math.floor(game.time / 60);
+    const secs = Math.floor(game.time % 60);
+    const clock = mins + ':' + String(secs).padStart(2, '0');
+    ctx.fillStyle = PALETTE.ink;
+    ctx.font = '700 14px system-ui, sans-serif';
+    ctx.fillText('FIRES OUT ' + firesOut + '/' + total + '  ·  TIME ' + clock + '  ·  CONTAINED ' + contained + '%', 30, 214);
+  }
   // Right-centre: score, wave, fires.
   panel(ctx, VIEW.width - 226, 118, 210, 86, 12);
   eyebrow(ctx, 'SCORE', VIEW.width - 212, 136);
@@ -349,32 +396,41 @@ export function drawHud(ctx, game, input) {
   ctx.font = '700 15px system-ui, sans-serif';
   ctx.textAlign = 'left';
   ctx.fillText(Math.round(game.wind.knots) + ' KT', wx + 44, wy + 18);
-  if (game.fuel < 25) {
-    ctx.fillStyle = PALETTE.danger;
-    ctx.font = '700 15px system-ui, sans-serif';
-    // x=905: clear of the "4 KT" wind readout (ends ~x864), which the
-    // messages used to print on top of.
-    ctx.fillText('LOW FUEL', 905, cy0 + 40);
-  }
-  if (game.tank > 0) {
-    ctx.fillStyle = '#3FA7D6';
-    ctx.font = '700 15px system-ui, sans-serif';
-    ctx.fillText('TANK READY — SPACE TO DROP', 905, cy0 + 66);
+  // Fuel / tank readouts are play-only: on the victory/defeat screens they
+  // are stale noise (and the "LANDED +500" ghost used to leak through here).
+  if (game.phase === 'play') {
+    if (game.fuel < 25) {
+      ctx.fillStyle = PALETTE.danger;
+      ctx.font = '700 15px system-ui, sans-serif';
+      // x=905: clear of the "4 KT" wind readout (ends ~x864), which the
+      // messages used to print on top of.
+      ctx.fillText('LOW FUEL', 905, cy0 + 40);
+    }
+    if (game.tank > 0) {
+      // M4: the banner reads the tank — under 25% it is a warning, not a green light.
+      const low = game.tank < 25;
+      ctx.fillStyle = low ? PALETTE.amber : '#3FA7D6';
+      ctx.font = '700 15px system-ui, sans-serif';
+      ctx.fillText(low ? 'TANK LOW — SCOOP SOON' : 'TANK READY — SPACE TO DROP', 905, cy0 + 66);
+    }
   }
   // Minimap above the cluster, right side.
   drawMinimap(ctx, game);
-  // Event messages, centre-bottom, fading.
-  ctx.textAlign = 'center';
-  let my = VIEW.height - 132;
-  for (const m of game.messages) {
-    const a = clamp(m.ttl / 1.2, 0, 1);
-    ctx.globalAlpha = a;
-    ctx.fillStyle = m.color || PALETTE.amberBright;
-    ctx.font = '700 22px system-ui, sans-serif';
-    ctx.fillText(m.text, VIEW.width / 2, my);
-    my -= 28;
+  // Event messages, centre-bottom, fading — play only, so no ghost text
+  // shows through the victory/defeat panels.
+  if (game.phase === 'play') {
+    ctx.textAlign = 'center';
+    let my = VIEW.height - 132;
+    for (const m of game.messages) {
+      const a = clamp(m.ttl / 1.2, 0, 1);
+      ctx.globalAlpha = a;
+      ctx.fillStyle = m.color || PALETTE.amberBright;
+      ctx.font = '700 22px system-ui, sans-serif';
+      ctx.fillText(m.text, VIEW.width / 2, my);
+      my -= 28;
+    }
+    ctx.globalAlpha = 1;
   }
-  ctx.globalAlpha = 1;
   ctx.textAlign = 'left';
   // Stall + scoop hints.
   if (p.speed < 15 && !p.onGround && game.phase === 'play') {
@@ -417,8 +473,18 @@ function screenShade(ctx) {
   ctx.fillRect(0, 0, VIEW.width, VIEW.height);
 }
 
+// M2: the title shade is lighter, so the volcano + lake + village behind the
+// title actually read instead of drowning in navy.
+function screenShadeLight(ctx) {
+  const g = ctx.createLinearGradient(0, 0, 0, VIEW.height);
+  g.addColorStop(0, 'rgba(16,20,31,0.10)');
+  g.addColorStop(1, 'rgba(16,20,31,0.50)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+}
+
 export function drawTitle(ctx, game, input) {
-  screenShade(ctx);
+  screenShadeLight(ctx);
   const cx = VIEW.width / 2;
   ctx.textAlign = 'center';
   ctx.fillStyle = PALETTE.amber;
@@ -501,27 +567,31 @@ export function drawPaused(ctx, game, input) {
   ctx.textAlign = 'left';
 }
 
-function statsPanel(ctx, game, input, title, subtitle, color, primaryAction) {
+function statsPanel(ctx, game, input, title, subtitle, color, primaryAction, x0, w) {
   screenShade(ctx);
-  const cx = VIEW.width / 2;
-  panel(ctx, cx - 320, 130, 640, 440, 16);
+  // M3: the victory panel moves left (x0=60, w=560) so the strip + the parked
+  // plane stay visible beside it; defeat keeps the centred panel.
+  const px = x0 === undefined ? VIEW.width / 2 : x0 + w / 2;
+  const pw = w === undefined ? 640 : w;
+  const left = x0 === undefined ? px - 320 : x0;
+  panel(ctx, left, 130, pw, 440, 16);
   ctx.textAlign = 'center';
   ctx.fillStyle = color;
   ctx.font = '600 16px system-ui, sans-serif';
-  ctx.fillText('F I R E L I N E', cx, 168);
+  ctx.fillText('F I R E L I N E', px, 168);
   ctx.fillStyle = PALETTE.ink;
   ctx.font = '800 52px system-ui, sans-serif';
-  ctx.fillText(title, cx, 224);
+  ctx.fillText(title, px, 224);
   ctx.fillStyle = 'rgba(245,239,228,0.9)';
   ctx.font = '400 19px system-ui, sans-serif';
-  ctx.fillText(subtitle, cx, 258);
+  ctx.fillText(subtitle, px, 258);
   const s = game.missions.stats;
   ctx.fillStyle = PALETTE.amberBright;
   ctx.font = '800 44px system-ui, sans-serif';
-  ctx.fillText(String(game.missions.score), cx, 316);
+  ctx.fillText(String(game.missions.score), px, 316);
   ctx.fillStyle = PALETTE.muted;
   ctx.font = '600 14px system-ui, sans-serif';
-  ctx.fillText('FINAL SCORE', cx, 340);
+  ctx.fillText('FINAL SCORE', px, 340);
   const rows = [
     ['Fires doused', String(s.firesDoused)],
     ['Water dropped', Math.round(s.waterDropped) + ' L'],
@@ -534,22 +604,22 @@ function statsPanel(ctx, game, input, title, subtitle, color, primaryAction) {
   let y = 372;
   for (let i = 0; i < rows.length; i += 1) {
     const col = i % 2;
-    const x = cx - 280 + col * 300;
+    const x = col === 0 ? left + 40 : left + pw / 2 + 20;
     if (col === 0) y += 0;
     ctx.fillStyle = PALETTE.muted;
     ctx.font = '400 15px system-ui, sans-serif';
     ctx.fillText(rows[i][0], x, y + Math.floor(i / 2) * 28);
     ctx.fillStyle = PALETTE.ink;
     ctx.font = '700 15px system-ui, sans-serif';
-    ctx.fillText(rows[i][1], x + 150, y + Math.floor(i / 2) * 28);
+    ctx.fillText(rows[i][1], x + 140, y + Math.floor(i / 2) * 28);
   }
-  pillButton(ctx, input, cx - 190, 496, 180, 54, 'FLY AGAIN', true, primaryAction);
-  pillButton(ctx, input, cx + 10, 496, 180, 54, 'TITLE', false, 'title');
+  pillButton(ctx, input, px - 190, 496, 180, 54, 'FLY AGAIN', true, primaryAction);
+  pillButton(ctx, input, px + 10, 496, 180, 54, 'TITLE', false, 'title');
   ctx.textAlign = 'left';
 }
 
 export function drawVictory(ctx, game, input) {
-  statsPanel(ctx, game, input, 'ISLAND SAVED', 'Every fire is out. The village stands — Tirta-7 is home.', PALETTE.ok, 'restart');
+  statsPanel(ctx, game, input, 'ISLAND SAVED', 'Every fire is out. The village stands — Tirta-7 is home.', PALETTE.ok, 'restart', 60, 560);
 }
 
 export function drawDefeat(ctx, game, input) {
